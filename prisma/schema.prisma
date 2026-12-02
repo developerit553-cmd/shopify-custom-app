@@ -1,0 +1,199 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
+// enough when changing adapters.
+// See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more information
+datasource db {
+  provider = "sqlite"
+  url      = "file:dev.sqlite"
+}
+
+model Session {
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+}
+
+model Shop {
+  domain        String                 @id
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  bookings      Booking[]
+  dataRequests  CustomerDataRequest[]
+  accessLogs    CustomerDataAccessLog[]
+}
+
+model District {
+  id          String   @id @default(cuid())
+  shop        String
+  name        String
+  description String?
+  imageFileId String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  destinations         Destination[]
+  tourPackageDistricts TourPackageDistrict[]
+
+  @@unique([id, shop])
+  @@index([shop, name])
+  @@index([shop, isActive])
+}
+
+model Destination {
+  id          String   @id @default(cuid())
+  shop        String
+  name        String
+  description String?
+  districtId  String
+  imageFileId String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  district                District                 @relation(fields: [districtId, shop], references: [id, shop], onDelete: Restrict)
+  tourPackageDestinations TourPackageDestination[]
+
+  @@unique([id, shop, districtId])
+  @@index([shop, name])
+  @@index([shop, districtId])
+  @@index([shop, isActive])
+}
+
+model TourPackage {
+  id                        String    @id @default(cuid())
+  shop                      String
+  name                      String
+  description               String?
+  priceInMinorUnits         Int
+  originalPriceInMinorUnits Int?
+  durationDays              Int
+  durationNights            Int?
+  imageFileId               String?
+  isActive                  Boolean   @default(true)
+  shopifyProductId          String?
+  productSyncStatus         String    @default("PENDING")
+  productSyncError          String?
+  productSyncAttemptedAt    DateTime?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  districts TourPackageDistrict[]
+  bookings  Booking[]
+
+  @@unique([id, shop])
+  @@unique([shop, shopifyProductId])
+  @@index([shop, name])
+  @@index([shop, isActive])
+  @@index([shop, productSyncStatus])
+}
+
+model Booking {
+  id                       String      @id @default(cuid())
+  shop                     String
+  tourPackageId            String
+  shopifyOrderId           String
+  shopifyOrderName         String?
+  shopifyLineItemId        String
+  shopifyCustomerId        String?
+  customerName             String?
+  customerEmail            String?
+  customerPhone            String?
+  destination              String
+  bookingDate              String
+  bookingTime              String
+  persons                  Int
+  unitPriceInMinorUnits    Int
+  totalAmountInMinorUnits  Int
+  currencyCode             String
+  status                   String      @default("CONFIRMED")
+  createdAt                DateTime    @default(now())
+  updatedAt                DateTime    @updatedAt
+
+  shopRecord  Shop        @relation(fields: [shop], references: [domain], onDelete: Restrict)
+  tourPackage TourPackage @relation(fields: [tourPackageId, shop], references: [id, shop], onDelete: Restrict)
+
+  @@unique([shop, shopifyOrderId, shopifyLineItemId])
+  @@index([shop, bookingDate])
+  @@index([shop, status])
+  @@index([shop, shopifyCustomerId])
+  @@index([shop, customerEmail])
+}
+
+model CustomerDataRequest {
+  id               String   @id @default(cuid())
+  shop             String
+  shopifyRequestId String?
+  customerId       String?
+  email            String?
+  phone            String?
+  ordersRequested  String   @default("[]")
+  expiresAt        DateTime
+  createdAt        DateTime @default(now())
+
+  shopRecord Shop @relation(fields: [shop], references: [domain], onDelete: Cascade)
+
+  @@unique([shop, shopifyRequestId])
+  @@index([shop, expiresAt])
+}
+
+model CustomerDataAccessLog {
+  id          String   @id @default(cuid())
+  shop        String
+  actorId     String?
+  action      String
+  recordCount Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  shopRecord Shop @relation(fields: [shop], references: [domain], onDelete: Cascade)
+
+  @@index([shop, createdAt])
+}
+
+model TourPackageDistrict {
+  tourPackageId String
+  shop          String
+  districtId    String
+
+  tourPackage  TourPackage              @relation(fields: [tourPackageId, shop], references: [id, shop], onDelete: Cascade)
+  district     District                 @relation(fields: [districtId, shop], references: [id, shop], onDelete: Restrict)
+  destinations TourPackageDestination[]
+
+  @@id([tourPackageId, districtId])
+  @@unique([tourPackageId, shop, districtId])
+  @@index([shop, districtId])
+}
+
+model TourPackageDestination {
+  tourPackageId String
+  shop          String
+  districtId    String
+  destinationId String
+
+  packageDistrict TourPackageDistrict @relation(fields: [tourPackageId, shop, districtId], references: [tourPackageId, shop, districtId], onDelete: Cascade)
+  destination     Destination         @relation(fields: [destinationId, shop, districtId], references: [id, shop, districtId], onDelete: Restrict)
+
+  @@id([tourPackageId, destinationId])
+  @@index([shop, destinationId])
+  @@index([shop, districtId])
+}

@@ -1,0 +1,147 @@
+{% if product %}
+  {% assign package_id = product.metafields["$app"].tour_package_id.value %}
+  {% if package_id != blank %}
+    {% assign district_names = product.metafields["$app"].tour_package_district_names.value %}
+    {% assign destination_names = product.metafields["$app"].tour_package_destination_names.value %}
+    {% assign duration_days = product.metafields["$app"].tour_duration_days.value %}
+    {% assign duration_nights = product.metafields["$app"].tour_duration_nights.value %}
+    {% assign original_price = product.metafields["$app"].tour_original_price.value %}
+    {% assign booking_variant = product.selected_or_first_available_variant %}
+    {% assign currency_code = cart.currency.iso_code | default: shop.currency %}
+    <section class="tour-package-product-details" {{ block.shopify_attributes }}>
+      {% if block.settings.heading != blank %}
+        <h2 class="tour-package-product-details__heading">{{ block.settings.heading | escape }}</h2>
+      {% endif %}
+      <dl class="tour-package-product-details__list">
+        {% if district_names != blank %}
+          <div>
+            <dt>Districts</dt>
+            <dd>
+              {% for district_name in district_names %}
+                {{ district_name | escape }}{% unless forloop.last %}, {% endunless %}
+              {% endfor %}
+            </dd>
+          </div>
+        {% endif %}
+        {% if destination_names != blank %}
+          <div>
+            <dt>Destinations</dt>
+            <dd>
+              {% for destination_name in destination_names %}
+                {{ destination_name | escape }}{% unless forloop.last %}, {% endunless %}
+              {% endfor %}
+            </dd>
+          </div>
+        {% endif %}
+        {% if duration_days != blank %}
+          <div>
+            <dt>Duration</dt>
+            <dd>
+              {{ duration_days }} {% if duration_days == 1 %}day{% else %}days{% endif %}
+              {% if duration_nights != blank %}
+                / {{ duration_nights }} {% if duration_nights == 1 %}night{% else %}nights{% endif %}
+              {% endif %}
+            </dd>
+          </div>
+        {% endif %}
+        {% if original_price != blank %}
+          <div>
+            <dt>Original price</dt>
+            <dd>{{ original_price | money }}</dd>
+          </div>
+        {% endif %}
+      </dl>
+      {% if booking_variant %}
+        <form
+          class="tour-booking"
+          data-tour-booking-form
+          data-proxy-path="{{ block.settings.proxy_path | escape }}"
+          data-package-id="{{ package_id | escape }}"
+          data-product-id="{{ product.id }}"
+          data-variant-id="{{ booking_variant.id }}"
+          data-unit-price="{{ booking_variant.price }}"
+          data-currency="{{ currency_code | escape }}"
+        >
+          <h3 class="tour-booking__heading">Book this tour</h3>
+          {% if destination_names != blank %}
+            <label class="tour-booking__field">
+              <span>Destination</span>
+              <select name="destination" required>
+                {% for destination_name in destination_names %}
+                  <option value="{{ destination_name | escape }}">{{ destination_name | escape }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          {% else %}
+            <p role="alert">This tour package has no available destinations.</p>
+          {% endif %}
+          <label class="tour-booking__field">
+            <span>Booking date</span>
+            <input type="date" name="bookingDate" required>
+          </label>
+          <label class="tour-booking__field">
+            <span>Booking time</span>
+            <input type="time" name="bookingTime" required>
+          </label>
+          <label class="tour-booking__field">
+            <span>Number of persons</span>
+            <input type="number" name="persons" min="1" step="1" value="1" required>
+          </label>
+          <p>
+            Price per person:
+            <strong data-price-per-person>{{ booking_variant.price | money }}</strong>
+          </p>
+          <p>
+            Total price:
+            <strong data-total-price>{{ booking_variant.price | money }}</strong>
+          </p>
+          <p class="tour-booking__privacy">
+            {{ 'tour_booking.privacy_disclosure' | t }}
+            {% if block.settings.privacy_policy_url != blank %}
+              <a href="{{ block.settings.privacy_policy_url | escape }}">
+                {{ 'tour_booking.privacy_policy_link' | t }}
+              </a>
+            {% endif %}
+          </p>
+          <p class="tour-booking__status" data-booking-status role="status" aria-live="polite"></p>
+          <button
+            class="tour-booking__submit"
+            type="submit"
+            {% if destination_names == blank %}disabled{% endif %}
+          >
+            Add booking to cart
+          </button>
+        </form>
+      {% endif %}
+    </section>
+  {% endif %}
+{% endif %}
+
+{% schema %}
+{
+  "name": "Tour package details",
+  "target": "section",
+  "javascript": "tour-booking.js",
+  "stylesheet": "tour-packages.css",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Tour details"
+    },
+    {
+      "type": "text",
+      "id": "proxy_path",
+      "label": "App Proxy path",
+      "default": "/apps/tour-packages",
+      "info": "Use the relative App Proxy URL configured for this store."
+    },
+    {
+      "type": "url",
+      "id": "privacy_policy_url",
+      "label": "Store privacy policy URL"
+    }
+  ]
+}
+{% endschema %}
